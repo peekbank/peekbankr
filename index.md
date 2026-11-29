@@ -229,10 +229,9 @@ The network tests in CI need a read-only Redivis token with the
 #### Checklist before pushing
 
 - Run `devtools::document()` after changing roxygen comments, then
-  `devtools::test()`,
-  [`lintr::lint_package()`](https://lintr.r-lib.org/reference/lint.html)
-  and `devtools::check()`. CI runs check, lint, the network tests and
-  the pkgdown build on every push (see `.github/workflows/`).
+  `devtools::test()`, `lintr::lint_package()` and `devtools::check()`.
+  CI runs check, lint, the network tests and the pkgdown build on every
+  push (see `.github/workflows/`).
 - [`pkgdown::check_pkgdown()`](https://pkgdown.r-lib.org/reference/check_pkgdown.html)
   checks that every export has a place in `_pkgdown.yml`.
 - Right now people install directly from GitHub, so bump `Version` in
