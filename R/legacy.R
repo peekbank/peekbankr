@@ -758,9 +758,10 @@ populate_cdi_percentiles <- function(subjects_table) {
   norms <- utils::read.csv(system.file("extdata", "cdi_norms.csv",
                                        package = "peekbankr"))
 
-  # only WG and WS, at every 5th percentile and the 99th, up to 30 months to keep legacy behavior the same
+  # only English WG and WS, at every 5th percentile and the 99th, up to 30 months to keep legacy behavior the same
   cdi_norms_long <- norms %>%
-    dplyr::filter(.data$instrument_type %in% c("wg", "ws"),
+    dplyr::filter(.data$language == "English (American)",
+                  .data$instrument_type %in% c("wg", "ws"),
                   .data$percentile %in% c(seq(5, 95, 5), 99),
                   .data$age <= 30) %>%
     dplyr::transmute(

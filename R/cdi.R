@@ -26,11 +26,14 @@ fill_percentiles <- function(table) {
 #' Add vocabulary norm percentiles to CDI scores
 #'
 #' Looks up where each raw score falls in the vocabulary norms for its
-#' language, instrument, measure and age in months. The norms cover English
-#' (American):
-#' * WG and WG short form, comprehension and production, 8 to 18 months
-#' * WS, production, 16 to 36 months
-#' * WS short form, production, 16 to 30 months
+#' language, instrument, measure and age in months. The norms cover:
+#' * English (American)
+#'   * WG and WG short form, comprehension and production, 8 to 18 months
+#'   * WS, production, 16 to 36 months
+#'   * WS short form, production, 16 to 30 months
+#' * Spanish (Mexican)
+#'   * WG, comprehension and production, 8 to 18 months
+#'   * WS, production, 16 to 36 months
 #'
 #' WG and WS use the norms of Wordbank's CDI scoring app, which give the score
 #' at every percentile from the 1st to the 99th; past 30 months its WS norms

@@ -26,12 +26,19 @@ All three are \code{NA} for forms without norms.
 }
 \description{
 Looks up where each raw score falls in the vocabulary norms for its
-language, instrument, measure and age in months. The norms cover English
-(American):
+language, instrument, measure and age in months. The norms cover:
+\itemize{
+\item English (American)
 \itemize{
 \item WG and WG short form, comprehension and production, 8 to 18 months
 \item WS, production, 16 to 36 months
 \item WS short form, production, 16 to 30 months
+}
+\item Spanish (Mexican)
+\itemize{
+\item WG, comprehension and production, 8 to 18 months
+\item WS, production, 16 to 36 months
+}
 }
 }
 \details{

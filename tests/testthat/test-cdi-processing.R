@@ -150,6 +150,20 @@ test_that("add_cdi_percentiles covers the English short forms", {
   expect_equal(out$norm_percentile, 51)
 })
 
+test_that("add_cdi_percentiles covers Spanish (Mexican) WG and WS", {
+  # WS production at 24 months: 50th percentile 236 words, 51st 241. WG
+  # comprehension at 12 months: 49th 85 words, 50th 87; for boys the 50th is
+  # 84 and the 51st 86, for girls the 47th 84 and the 48th 86.
+  cdi <- tibble(language = "Spanish (Mexican)",
+                instrument_type = c("ws", "wg", "wg"),
+                measure = c("prod", "comp", "comp"), age = c(24, 12, 12),
+                rawscore = c(238, 85, 85),
+                sex = c("unspecified", "male", "female"))
+  out <- add_cdi_percentiles(cdi)
+  expect_equal(out$norm_percentile, c(50, 49, 49))
+  expect_equal(out$norm_percentile_sex, c(NA, 50, 47))
+})
+
 test_that("add_cdi_percentiles compares ages outside the norms with the nearest", {
   # WG comprehension at 18 months: 14th percentile 96 words, 15th 101. WS
   # production at 16 months: 16th 10 words, 17th 11; at 36 months: 50th 643
@@ -164,7 +178,7 @@ test_that("add_cdi_percentiles compares ages outside the norms with the nearest"
 })
 
 test_that("add_cdi_percentiles leaves scores on forms without norms NA and says so", {
-  cdi <- tibble(language = "Spanish (Mexican)", instrument_type = "ws",
+  cdi <- tibble(language = "French (Quebecois)", instrument_type = "ws",
                 measure = "prod", age = 24, rawscore = 300)
   expect_message(out <- add_cdi_percentiles(cdi),
                  "1 of 1 scores are on forms without norms")
