@@ -239,10 +239,16 @@ check_fields <- function(df_table, table_type, is_null_field_required) {
       choices_json <- unique(unlist(fieldoptions$choices))
 
       if (is_type_valid && (length(choices_json) > 0)) {
-        is_value_valid <- all(unique(content_tb) %in% choices_json)
-        if (!is_value_valid) {
-          msg_new <- .msg("- Column {fieldname} should contain the following
-                          values only: {paste(choices_json, collapse = ', ')}.")
+        invalid <- setdiff(unique(content_tb), choices_json)
+        if (length(invalid) > 0) {
+          # the language codes are too many to list
+          allowed <- if (fieldname == "full_phrase_language") {
+            "the codes of ds.list_language_choices()"
+          } else {
+            paste(choices_json, collapse = ", ")
+          }
+          msg_new <- .msg("- Column {fieldname} has values that are not allowed:
+                          {paste(invalid, collapse = ', ')}. Allowed are {allowed}.")
           msg_error <- c(msg_error, msg_new)
         }
       }
@@ -274,7 +280,6 @@ check_subjects <- function(df_table) {
   # language codes are in the allowed list from json file
   invalid_languages <- df_table %>%
     dplyr::mutate(
-      row_number = seq_len(dplyr::n()),
       valid_language = .data$native_language %>%
         purrr::map_lgl(function(lang) {
           all(stringr::str_trim(stringr::str_split(lang, ",")[[1]]) %in%
@@ -284,10 +289,10 @@ check_subjects <- function(df_table) {
     dplyr::filter(!.data$valid_language)
 
   if (nrow(invalid_languages) != 0) {
-    msg_new <- .msg("- The subjects' native languages in the following entry
-                    row(s) {invalid_languages$row_number} do not belong in
-                    the allowed language list in json. Please see function
-                   ds.list_language_choices().")
+    invalid <- unique(invalid_languages$native_language)
+    msg_new <- .msg("- These native languages are not in the allowed language
+                    list: {paste(invalid, collapse = ', ')}. Please see function
+                    ds.list_language_choices().")
     msg_error <- c(msg_error, msg_new)
   }
   list(errors = msg_error)

@@ -53,9 +53,18 @@ test_that("check_fields lets nullable fields be left out when asked to", {
   expect_null(peekbankr:::check_fields(tibble(subject_id = 0L), "subjects", FALSE)$errors)
 })
 
-test_that("check_subjects names the rows with native languages the schema lacks", {
-  out <- peekbankr:::check_subjects(tibble(native_language = c("eng", "eng, spa", "english")))
-  expect_match(error_text(out), "row\\(s\\) 3 do not belong")
+test_that("check_fields names the values a field with choices does not allow", {
+  out <- peekbankr:::check_fields(tibble(subject_id = 0:1, sex = c("female", "f")), "subjects", FALSE)
+  expect_match(error_text(out), "sex has values that are not allowed: f\\. Allowed are female, male")
+
+  trial_types <- tibble(trial_type_id = 0:1, full_phrase_language = c("eng", "english"))
+  out <- peekbankr:::check_fields(trial_types, "trial_types", FALSE)
+  expect_match(error_text(out), "not allowed: english\\. Allowed are the codes of ds.list_language_choices\\(\\)\\.$")
+})
+
+test_that("check_subjects names the native languages the schema lacks", {
+  out <- peekbankr:::check_subjects(tibble(native_language = c("eng", "eng, spa", "english", "english")))
+  expect_match(error_text(out), "not in the allowed language list: english\\. Please")
   # a missing column is check_fields()'s to report
   expect_equal(peekbankr:::check_subjects(tibble(subject_id = 0L)), list())
 })
