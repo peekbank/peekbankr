@@ -100,46 +100,78 @@ english <- function(...) {
   tibble(language = "English (American)", ...)
 }
 
-test_that("add_cdi_percentiles gives the highest percentile a score reaches", {
-  # WG comprehension at 8 months: 5th percentile 1 word, 10th 2, 15th 4
-  out <- add_cdi_percentiles(english(instrument_type = "wg", measure = "comp",
-                                     age = 8.2, rawscore = c(0, 2, 3)))
-  expect_equal(out$norm_age, c(8, 8, 8))
-  expect_equal(out$norm_percentile, c(1, 10, 10))
+test_that("add_cdi_percentiles fills in the percentiles between the published ones", {
+  # Web-CDI's test cases for the same table, WG short (Level I) comprehension
+  # at 16 months: 5th percentile 9 words, 10th 16, ..., 50th 52, 55th 55, ...,
+  # 95th 85, 99th 88. So the 6th is 10.4 words and the 1st 3.4, and from the
+  # 95th to the 99th each step is a quarter: the 96th is 85.75, the 97th
+  # 86.5, the 98th 87.25. Web-CDI shows a score below the 1st as "<1".
+  out <- add_cdi_percentiles(english(instrument_type = "wgshort",
+                                     measure = "comp", age = 16.4,
+                                     rawscore = c(0, 3, 4, 9, 10, 11, 52, 86,
+                                                  87, 88, 400)))
+  expect_equal(out$norm_age, rep(16, 11))
+  expect_equal(out$norm_percentile, c(1, 1, 1, 5, 5, 6, 50, 96, 97, 99, 99))
+})
+
+test_that("add_cdi_percentiles reads WG and WS at every percentile", {
+  # WS production at 24 months: 95th percentile 591 words, 96th 603, 99th 648,
+  # where even steps from the 95th would put the 96th at 605.25. At 33 months
+  # the 50th is 588 words and the 51st 592.
+  out <- add_cdi_percentiles(english(instrument_type = "ws", measure = "prod",
+                                     age = c(24, 33), rawscore = c(603, 588)))
+  expect_equal(out$norm_age, c(24, 33))
+  expect_equal(out$norm_percentile, c(96, 50))
+})
+
+test_that("add_cdi_percentiles gives a score several percentiles share the highest", {
+  # WG production at 8 months: the 1st to the 28th percentile are all 0 words
+  out <- add_cdi_percentiles(english(instrument_type = "wg", measure = "prod",
+                                     age = 8, rawscore = 0))
+  expect_equal(out$norm_percentile, 28)
 })
 
 test_that("add_cdi_percentiles compares against the same sex when it can", {
-  # WS production at 24 months: 50th percentile 279 words overall, 295 for
-  # girls, so 280 words is the 45th percentile among girls
+  # WS production at 24 months: overall the 50th percentile is 279 words and
+  # the 51st 285; for girls the 47th is 279 and the 48th 284
   out <- add_cdi_percentiles(english(instrument_type = "ws", measure = "prod",
                                      age = 24, rawscore = 280,
                                      sex = c("female", "unspecified")))
   expect_equal(out$norm_percentile, c(50, 50))
-  expect_equal(out$norm_percentile_sex, c(45, NA))
+  expect_equal(out$norm_percentile_sex, c(47, NA))
 })
 
 test_that("add_cdi_percentiles covers the English short forms", {
-  # WS short (Level IIA) at 24 months: 50th percentile 62 words, 55th 66
+  # WS short (Level IIA) at 24 months: 50th percentile 62 words, 55th 66, so
+  # the 51st is 62.8 words and the 52nd 63.6
   out <- add_cdi_percentiles(english(instrument_type = "wsshort",
                                      measure = "prod", age = 24,
                                      rawscore = 63))
-  expect_equal(out$norm_percentile, 50)
+  expect_equal(out$norm_percentile, 51)
 })
 
-test_that("add_cdi_percentiles leaves scores without norms NA and says so", {
-  cdi <- tibble(
-    language = c("English (American)", "Spanish (Mexican)"),
-    instrument_type = c("wg", "ws"),
-    measure = c("comp", "prod"),
-    age = c(30, 24),
-    rawscore = c(100, 300)
-  )
+test_that("add_cdi_percentiles compares ages outside the norms with the nearest", {
+  # WG comprehension at 18 months: 14th percentile 96 words, 15th 101. WS
+  # production at 16 months: 16th 10 words, 17th 11; at 36 months: 50th 643
+  # words, 51st 646.
+  cdi <- english(instrument_type = c("wg", "ws", "ws"),
+                 measure = c("comp", "prod", "prod"),
+                 age = c(30, 12, 40), rawscore = c(100, 10, 643))
   expect_message(out <- add_cdi_percentiles(cdi),
-                 "1 on forms without norms, 1 at ages outside the norms")
-  expect_true(all(is.na(out$norm_age)))
-  expect_true(all(is.na(out$norm_percentile)))
+                 "3 of 3 scores are at ages outside the norms")
+  expect_equal(out$norm_age, c(18, 16, 36))
+  expect_equal(out$norm_percentile, c(14, 16, 50))
+})
+
+test_that("add_cdi_percentiles leaves scores on forms without norms NA and says so", {
+  cdi <- tibble(language = "Spanish (Mexican)", instrument_type = "ws",
+                measure = "prod", age = 24, rawscore = 300)
+  expect_message(out <- add_cdi_percentiles(cdi),
+                 "1 of 1 scores are on forms without norms")
+  expect_true(is.na(out$norm_age))
+  expect_true(is.na(out$norm_percentile))
   # no sex column, so no sex-specific percentile either
-  expect_true(all(is.na(out$norm_percentile_sex)))
+  expect_true(is.na(out$norm_percentile_sex))
 })
 
 test_that("add_cdi_percentiles names the columns it needs", {

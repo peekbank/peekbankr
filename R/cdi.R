@@ -11,16 +11,42 @@ require_columns <- function(df, columns) {
   }
 }
 
+fill_percentiles <- function(table) {
+  pct <- table$percentile
+  score <- table$score
+  if (pct[1] > 1) {
+    slope <- (score[2] - score[1]) / (pct[2] - pct[1])
+    score <- c(score[1] - slope * (pct[1] - 1), score)
+    pct <- c(1, pct)
+  }
+  data.frame(percentile = 1:99,
+             score = stats::approx(pct, score, xout = 1:99)$y)
+}
+
 #' Add vocabulary norm percentiles to CDI scores
 #'
 #' Looks up where each raw score falls in the vocabulary norms for its
-#' language, instrument, measure and age in months (rounded to the nearest
-#' month). The norms cover English (American):
+#' language, instrument, measure and age in months. The norms cover English
+#' (American):
 #' * WG and WG short form, comprehension and production, 8 to 18 months
-#' * WS and WS short form, production, 16 to 30 months
+#' * WS, production, 16 to 36 months
+#' * WS short form, production, 16 to 30 months
 #'
-#' WG and WS use the 2022 American English norms, the short forms the MB-CDI
-#' short-form norms: Level I for WG short and Level IIA for WS short.
+#' WG and WS use the norms of Wordbank's CDI scoring app, which give the score
+#' at every percentile from the 1st to the 99th; past 30 months its WS norms
+#' are extrapolated. The short forms use the MB-CDI short-form norms, which give
+#' the score at the 5th, 10th, ..., 95th and 99th percentile. Their percentiles
+#' in between are filled in at even steps, and below the 5th the step from the
+#' 5th to the 10th continues down to the 1st, as Web-CDI does. WG short uses
+#' Level I. Peekbank does not record which of the two parallel Level II forms a
+#' lab used, so WS short always uses Level IIA.
+#'
+#' A score gets the highest percentile it reaches, so a score that several
+#' percentiles share gets the highest of them, and a score below the 1st gets
+#' 1.
+#'
+#' Ages are rounded to the nearest month. A score at an age outside the norms
+#' is compared with the norms for the nearest age they cover.
 #'
 #' @param cdi CDI scores, one per row, e.g. from
 #'   `unnest_aux(pb$subjects, "cdi_responses")`. Needs `language`,
@@ -30,13 +56,11 @@ require_columns <- function(df, columns) {
 #'
 #' @return `cdi` with three columns added:
 #' * `norm_age`: the age in months whose norms were used
-#' * `norm_percentile`: the highest norm percentile (5, 10, ..., 95, 99) the
-#'   score reaches, or 1 below the 5th
+#' * `norm_percentile`: the norm percentile, from 1 to 99
 #' * `norm_percentile_sex`: the same against children of the same sex, `NA`
 #'   for sexes other than female and male
 #'
-#' All three are `NA` for forms without norms and for ages outside the range
-#' the norms cover.
+#' All three are `NA` for forms without norms.
 #' @export
 #'
 #' @examples
@@ -52,12 +76,16 @@ add_cdi_percentiles <- function(cdi) {
                          "rawscore"))
   norms <- utils::read.csv(system.file("extdata", "cdi_norms.csv",
                                        package = "peekbankr"))
+  norm_forms <- paste(norms$language, norms$instrument_type, norms$measure)
   tables <- split(norms[c("percentile", "score")],
-                  paste(norms$language, norms$instrument_type, norms$measure,
-                        norms$sex, norms$age))
+                  paste(norm_forms, norms$sex, norms$age))
+  tables <- lapply(tables, fill_percentiles)
 
   form <- paste(cdi$language, cdi$instrument_type, cdi$measure)
-  norm_age <- floor(cdi[[age_col]] + 0.5)
+  age <- floor(cdi[[age_col]] + 0.5)
+  min_norm_age <- tapply(norms$age, norm_forms, min)[form]
+  max_norm_age <- tapply(norms$age, norm_forms, max)[form]
+  norm_age <- pmin(pmax(age, min_norm_age), max_norm_age)
   percentile_against <- function(sex) {
     keys <- paste(form, sex, norm_age)
     vapply(seq_along(keys), function(i) {
@@ -67,8 +95,7 @@ add_cdi_percentiles <- function(cdi) {
     }, numeric(1))
   }
 
-  normed <- paste(form, "both", norm_age) %in% names(tables)
-  cdi$norm_age <- ifelse(normed, norm_age, NA_real_)
+  cdi$norm_age <- norm_age
   cdi$norm_percentile <- percentile_against("both")
   cdi$norm_percentile_sex <- if ("sex" %in% names(cdi)) {
     percentile_against(cdi$sex)
@@ -76,14 +103,16 @@ add_cdi_percentiles <- function(cdi) {
     NA_real_
   }
 
-  no_norms <- !form %in% paste(norms$language, norms$instrument_type,
-                               norms$measure)
-  out_of_age <- !no_norms & !normed
-  if (any(no_norms | out_of_age)) {
-    message(sum(no_norms | out_of_age), " of ", nrow(cdi), " scores have no ",
-            "norm percentile: ", sum(no_norms), " on forms without norms, ",
-            sum(out_of_age), " at ages outside the norms. See ",
-            "?add_cdi_percentiles for what the norms cover.")
+  no_norms <- sum(!form %in% norm_forms)
+  if (no_norms > 0) {
+    message(no_norms, " of ", nrow(cdi), " scores are on forms without norms ",
+            "and have no norm percentile. See ?add_cdi_percentiles for what ",
+            "the norms cover.")
+  }
+  moved <- sum(norm_age != age, na.rm = TRUE)
+  if (moved > 0) {
+    message(moved, " of ", nrow(cdi), " scores are at ages outside the norms ",
+            "and were compared with the norms for the nearest age.")
   }
   cdi
 }

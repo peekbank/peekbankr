@@ -32,3 +32,6 @@ jobs:
         with:
           args: 'c("--no-manual", "--as-cran")'
           error-on: '"error"'
+      # R CMD check builds the package without data-raw, which this test reads
+      - name: Check cdi_norms.csv against data-raw
+        run: Rscript -e 'testthat::test_local(filter = "cdi-reference")'

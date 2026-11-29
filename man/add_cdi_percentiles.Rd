@@ -17,27 +17,39 @@ one, as \code{\link[=nearest_cdi]{nearest_cdi()}} creates that name.}
 \code{cdi} with three columns added:
 \itemize{
 \item \code{norm_age}: the age in months whose norms were used
-\item \code{norm_percentile}: the highest norm percentile (5, 10, ..., 95, 99) the
-score reaches, or 1 below the 5th
+\item \code{norm_percentile}: the norm percentile, from 1 to 99
 \item \code{norm_percentile_sex}: the same against children of the same sex, \code{NA}
 for sexes other than female and male
 }
 
-All three are \code{NA} for forms without norms and for ages outside the range
-the norms cover.
+All three are \code{NA} for forms without norms.
 }
 \description{
 Looks up where each raw score falls in the vocabulary norms for its
-language, instrument, measure and age in months (rounded to the nearest
-month). The norms cover English (American):
+language, instrument, measure and age in months. The norms cover English
+(American):
 \itemize{
 \item WG and WG short form, comprehension and production, 8 to 18 months
-\item WS and WS short form, production, 16 to 30 months
+\item WS, production, 16 to 36 months
+\item WS short form, production, 16 to 30 months
 }
 }
 \details{
-WG and WS use the 2022 American English norms, the short forms the MB-CDI
-short-form norms: Level I for WG short and Level IIA for WS short.
+WG and WS use the norms of Wordbank's CDI scoring app, which give the score
+at every percentile from the 1st to the 99th; past 30 months its WS norms
+are extrapolated. The short forms use the MB-CDI short-form norms, which give
+the score at the 5th, 10th, ..., 95th and 99th percentile. Their percentiles
+in between are filled in at even steps, and below the 5th the step from the
+5th to the 10th continues down to the 1st, as Web-CDI does. WG short uses
+Level I. Peekbank does not record which of the two parallel Level II forms a
+lab used, so WS short always uses Level IIA.
+
+A score gets the highest percentile it reaches, so a score that several
+percentiles share gets the highest of them, and a score below the 1st gets
+1.
+
+Ages are rounded to the nearest month. A score at an age outside the norms
+is compared with the norms for the nearest age they cover.
 }
 \examples{
 \dontrun{
