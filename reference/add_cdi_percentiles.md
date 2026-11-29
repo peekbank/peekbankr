@@ -1,14 +1,21 @@
 # Add vocabulary norm percentiles to CDI scores
 
 Looks up where each raw score falls in the vocabulary norms for its
-language, instrument, measure and age in months. The norms cover English
-(American):
+language, instrument, measure and age in months. The norms cover:
 
-- WG and WG short form, comprehension and production, 8 to 18 months
+- English (American)
 
-- WS, production, 16 to 36 months
+  - WG and WG short form, comprehension and production, 8 to 18 months
 
-- WS short form, production, 16 to 30 months
+  - WS, production, 16 to 36 months
+
+  - WS short form, production, 16 to 30 months
+
+- Spanish (Mexican)
+
+  - WG, comprehension and production, 8 to 18 months
+
+  - WS, production, 16 to 36 months
 
 ## Usage
 
