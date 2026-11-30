@@ -20,6 +20,19 @@ subjects <- function(...) {
 }
 with_cdi <- function(...) sprintf('{"cdi_responses": [%s]}', paste(c(...), collapse = ", "))
 
+# one cdi_items record, valid unless changed; a NULL removes a field or array
+item_form <- function(...) {
+  utils::modifyList(list(
+    instrument_type = "wg", language = "English (American)", age = 16, source = "raw_data",
+    wordbank_version = "v3.4",
+    items = list(item = c("dog", "cat"), wordbank_item_id = c("item_57", "item_60"),
+                 understands = c(TRUE, NA), produces = c(FALSE, FALSE))
+  ), list(...))
+}
+with_items <- function(...) {
+  as.character(jsonlite::toJSON(list(cdi_items = list(...)), auto_unbox = TRUE, na = "null"))
+}
+
 test_that("ds.validate_table passes a valid table", {
   expect_equal(peekbankr:::ds.validate_table(aoi_timepoints, "aoi_timepoints", FALSE, "."),
                list(errors = NULL, warnings = list()))
@@ -159,3 +172,45 @@ test_that("the table checks pass over columns the table lacks", {
   expect_equal(peekbankr:::check_subject_aux(tibble(subject_aux_data = with_cdi(cdi_json())), TRUE),
                list(errors = NULL, warnings = list()))
 })
+
+test_that("check_subject_aux accepts item-level CDI records that follow the specification", {
+  custom <- item_form(instrument_type = "custom", wordbank_version = NULL,
+                      items = list(wordbank_item_id = NULL, raw_value = c("Says", "DK")))
+  short <- item_form(instrument_type = "wsshort", short_form_version = "B", age = 24)
+  out <- peekbankr:::check_subject_aux(subjects(with_items(item_form(), custom), with_items(short)), FALSE)
+  expect_equal(out, list(errors = NULL, warnings = list()))
+})
+
+test_that("check_subject_aux names what is wrong with item-level CDI records", {
+  broken <- list(
+    "instrument_type other than" = item_form(instrument_type = "wsx"),
+    "language that does not follow" = item_form(language = "English"),
+    "source other than raw_data" = item_form(source = "lab"),
+    "wsshort form without short_form_version" = item_form(instrument_type = "wsshort"),
+    "short_form_version on a form other than wsshort" = item_form(short_form_version = "A"),
+    "standard form without a wordbank_version" = item_form(wordbank_version = "current"),
+    "custom list with a wordbank_version" = item_form(instrument_type = "custom", items = list(wordbank_item_id = NULL)),
+    "cannot be read into one row per word" = item_form(items = list(produces = c(FALSE, FALSE, TRUE))),
+    "empty item" = item_form(items = list(item = c("dog", ""))),
+    "list the same item twice" = item_form(items = list(item = c("dog", "dog"))),
+    "understands or produces other than" = item_form(items = list(understands = c("yes", "no"))),
+    "standard form without wordbank_item_id" = item_form(items = list(wordbank_item_id = NULL)),
+    "standard form with raw_value" = item_form(items = list(raw_value = c("x", "y")))
+  )
+  for (problem in names(broken)) {
+    out <- peekbankr:::check_subject_aux(subjects(with_items(broken[[problem]])), FALSE)
+    expect_match(error_text(out), problem, fixed = TRUE, info = problem)
+  }
+  # a one-element array next to longer ones is not repeated onto every word
+  short <- peekbankr:::check_subject_aux(subjects(with_items(item_form(items = list(produces = I(FALSE))))), FALSE)
+  expect_match(error_text(short), "Arrays of different lengths: item, wordbank_item_id, understands, produces")
+  twice <- peekbankr:::check_subject_aux(subjects(with_items(item_form(), item_form())), FALSE)
+  expect_match(error_text(twice), "list the same item twice")
+  # a missing field is reported as missing, not also as a wrong value
+  no_source <- peekbankr:::check_subject_aux(subjects(with_items(item_form(source = NULL))), FALSE)
+  expect_equal(error_text(no_source),
+               "- Some subject(s) have cdi_items records without instrument_type, language, age or source: s1.")
+  extra <- peekbankr:::check_subject_aux(subjects(with_items(item_form(lab_code = "x"))), FALSE)
+  expect_match(error_text(extra), "fields that are not part of the specification", fixed = TRUE)
+})
+

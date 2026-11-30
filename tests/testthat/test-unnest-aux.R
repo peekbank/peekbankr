@@ -46,3 +46,44 @@ test_that("a table without an aux column is refused", {
   expect_error(unnest_aux(tibble(subject_id = 1), "cdi_responses"),
                "exactly one \\*_aux_data column")
 })
+
+test_that("a field of equal-length arrays gives one row per array position", {
+  df <- tibble(
+    lab_subject_id = c("a", "b"),
+    subject_aux_data = c(
+      '{"cdi_items": [{"instrument_type": "wg", "age": 16, "items": {"item": ["baa baa", "dog"], "wordbank_item_id": ["item_1", "item_57"], "understands": [true, null], "produces": [false, true]}}, {"instrument_type": "custom", "age": 16, "items": {"item": ["blicket"], "understands": [true], "produces": [null], "raw_value": ["DK"]}}]}',
+      '{"cdi_items": [{"instrument_type": "wgshort", "age": 18, "items": {"item": ["moo"], "wordbank_item_id": ["item_6"], "understands": [false], "produces": [false]}}]}'
+    )
+  )
+  out <- unnest_aux(df, "cdi_items")
+  expect_equal(out$lab_subject_id, c("a", "a", "a", "b"))
+  expect_equal(out$instrument_type, c("wg", "wg", "custom", "wgshort"))
+  expect_equal(out$item, c("baa baa", "dog", "blicket", "moo"))
+  expect_equal(out$understands, c(TRUE, NA, TRUE, FALSE))
+  expect_equal(out$wordbank_item_id, c("item_1", "item_57", NA, "item_6"))
+  expect_equal(out$raw_value, c(NA, NA, "DK", NA))
+})
+
+test_that("a key holding equal-length arrays gives one row per array position", {
+  df <- tibble(dataset_id = 0L,
+               dataset_aux_data = '{"cdi_item_map": {"label": ["doggy", "cowie"], "item": ["dog", "cow"]}}')
+  out <- unnest_aux(df, "cdi_item_map")
+  expect_equal(out$label, c("doggy", "cowie"))
+  expect_equal(out$item, c("dog", "cow"))
+})
+
+test_that("a field holding an object of single values gives its keys as columns", {
+  df <- tibble(lab_subject_id = "a",
+               subject_aux_data = '{"lang_exposures": [{"language": "Danish", "source": {"who": "mother", "hours": 30}}]}')
+  out <- unnest_aux(df, "lang_exposures")
+  expect_equal(nrow(out), 1)
+  expect_equal(out$who, "mother")
+  expect_equal(out$hours, 30)
+})
+
+test_that("arrays of different lengths in one object are refused", {
+  df <- tibble(lab_subject_id = "a",
+               subject_aux_data = '{"cdi_items": [{"items": {"item": ["baa baa", "dog"], "produces": [true]}}]}')
+  expect_error(unnest_aux(df, "cdi_items"), "Arrays of different lengths: item, produces")
+})
+

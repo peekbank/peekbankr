@@ -298,7 +298,7 @@ check_subjects <- function(df_table) {
   list(errors = msg_error)
 }
 
-# the CDI scores, language measures and language exposures in
+# the CDI scores, item-level CDI, language measures and language exposures in
 # subject_aux_data have to follow their specification
 check_subject_aux <- function(df_table, cdi_expected) {
   msg_error <- c()
@@ -390,6 +390,10 @@ check_subject_aux <- function(df_table, cdi_expected) {
     }
   }
 
+  if ("cdi_items" %in% colnames(sad)) {
+    msg_error <- c(msg_error, check_cdi_items(df_table))
+  }
+
   if ("cdi_responses" %in% colnames(sad)) {
     if(!cdi_expected){
       msg_error <- c(msg_error, "No cdi expected, but CDI data found")
@@ -453,6 +457,65 @@ check_subject_aux <- function(df_table, cdi_expected) {
     }
   }
   list(errors = msg_error, warnings = msg_warning)
+}
+
+CDI_STANDARD_FORMS <- c("wg", "ws", "wgshort", "wsshort")
+
+# What cdi_items must look like, checked on the rows unnest_aux() reads from
+# them, one per word. Each problem is reported once, with the subjects whose
+# rows have it.
+check_cdi_items <- function(df_table) {
+  subjects <- dplyr::select(df_table, dplyr::any_of(c("lab_subject_id", "subject_aux_data")))
+  words <- tryCatch(unnest_aux(subjects, "cdi_items"), error = identity)
+  if (inherits(words, "error")) {
+    return(.msg("- Some subject(s) have cdi_items that cannot be read into one row per word: {conditionMessage(words)}"))
+  }
+  if (nrow(words) == 0) return(c())
+
+  column <- function(name) if (name %in% names(words)) words[[name]] else rep(NA, nrow(words))
+  # a missing value is reported as missing instead of wrong
+  not_in <- function(values, allowed) !is.na(values) & !values %in% allowed
+  instrument <- column("instrument_type")
+  standard <- instrument %in% CDI_STANDARD_FORMS
+  custom <- instrument %in% "custom"
+  version <- column("wordbank_version")
+  short_form_version <- column("short_form_version")
+  form <- paste(column("lab_subject_id"), instrument, short_form_version, column("language"), column("age"))
+  specified <- c(names(subjects), "instrument_type", "short_form_version", "language", "age", "source",
+                 "wordbank_version", "item", "wordbank_item_id", "understands", "produces", "raw_value")
+  unspecified <- setdiff(names(words), specified)
+
+  problems <- list(
+    "without instrument_type, language, age or source" =
+      is.na(instrument) | is.na(column("language")) | is.na(column("age")) | is.na(column("source")),
+    "with fields that are not part of the specification" = rowSums(!is.na(words[unspecified])) > 0,
+    "with an instrument_type other than wg, ws, wgshort, wsshort or custom" =
+      not_in(instrument, c(CDI_STANDARD_FORMS, "custom")),
+    "with a language that does not follow the Wordbank specification" =
+      not_in(column("language"), WORDBANK_ALLOWED_LANGUAGES),
+    "with a non-numeric age" = !is.na(column("age")) & !is.numeric(column("age")),
+    "with a source other than raw_data or wordbank" = not_in(column("source"), c("raw_data", "wordbank")),
+    "on a wsshort form without short_form_version A or B" =
+      instrument %in% "wsshort" & !short_form_version %in% c("A", "B"),
+    "with a short_form_version on a form other than wsshort" =
+      !instrument %in% "wsshort" & !is.na(short_form_version),
+    "on a standard form without a wordbank_version, or with \"current\"" =
+      standard & (is.na(version) | version %in% "current"),
+    "on a custom list with a wordbank_version" = custom & !is.na(version),
+    "with an empty item" = is.na(column("item")) | !nzchar(column("item")),
+    "that list the same item twice for one instrument_type, short_form_version, language and age" =
+      duplicated(paste(form, column("item"))),
+    "with understands or produces other than true, false or null" =
+      rep(!is.logical(column("understands")) | !is.logical(column("produces")), nrow(words)),
+    "on a standard form without wordbank_item_id" = standard & is.na(column("wordbank_item_id")),
+    "on a custom list with wordbank_item_id" = custom & !is.na(column("wordbank_item_id")),
+    "on a standard form with raw_value" = standard & !is.na(column("raw_value"))
+  )
+  found <- Filter(any, problems)
+  unlist(lapply(names(found), function(problem) {
+    ids <- paste(unique(column("lab_subject_id")[found[[problem]]]), collapse = ", ")
+    .msg("- Some subject(s) have cdi_items records {problem}: {ids}.")
+  }))
 }
 
 # trial types may not be duplicates that only differ by id
