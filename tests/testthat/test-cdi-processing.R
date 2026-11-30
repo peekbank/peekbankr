@@ -188,6 +188,22 @@ test_that("add_cdi_percentiles leaves scores on forms without norms NA and says 
   expect_true(is.na(out$norm_percentile_sex))
 })
 
+test_that("add_cdi_percentiles names the references of the norms it used", {
+  cdi <- tibble(language = c("Spanish (Mexican)", "French (Quebecois)"),
+                instrument_type = "ws", measure = "prod", age = 24,
+                rawscore = 300)
+  messages <- capture_messages(add_cdi_percentiles(cdi))
+  references <- messages[grepl("Please cite", messages)]
+  expect_match(references, "Spanish \\(Mexican\\): Jackson-Maldonado")
+  expect_no_match(references, "English|French")
+})
+
+test_that("every language with norms has a reference", {
+  norms <- read.csv(system.file("extdata", "cdi_norms.csv",
+                                package = "peekbankr"))
+  expect_setequal(names(norm_references), unique(norms$language))
+})
+
 test_that("add_cdi_percentiles names the columns it needs", {
   expect_error(add_cdi_percentiles(english(instrument_type = "wg")),
                "Missing required columns: measure, age, rawscore")

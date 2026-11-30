@@ -65,3 +65,9 @@ cdi <- unnest_aux(pb$subjects, "cdi_responses") |>
   add_cdi_percentiles()
 }
 }
+\references{
+\itemize{
+\item English (American): Marchman, V. A., Dale, P. S., & Fenson, L. (2023). The MacArthur-Bates Communicative Development Inventories: User's Guide and Technical Manual (V. A. Marchman, P. S. Dale, & L. Fenson, Eds.). Brookes Publishing Co.
+\item Spanish (Mexican): Jackson-Maldonado, D., Thal, D. J., Marchman, V. A., Newton, T., Fenson, L., & Conboy, B. (2003). MacArthur Inventarios del Desarrollo de Habilidades Comunicativas: User's Guide and Technical Manual. Brookes Publishing Co.
+}
+}

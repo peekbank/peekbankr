@@ -23,6 +23,25 @@ fill_percentiles <- function(table) {
              score = stats::approx(pct, score, xout = 1:99)$y)
 }
 
+# Citations for percentiles based on language for now as all values for all ages and instruments come from one source each
+# English as Virginia Marchman gave it in peekbank/peekbankr#19. Both are as in
+# Web-CDI's citation list (langcog/web-cdi,
+# webcdi/webcdi/templates/webcdi/_instrument_citations.html), except that it
+# misspells "Comunicativas" in the Spanish title.
+norm_references <- c(
+  "English (American)" = paste(
+    "Marchman, V. A., Dale, P. S., & Fenson, L. (2023). The MacArthur-Bates",
+    "Communicative Development Inventories: User's Guide and Technical Manual",
+    "(V. A. Marchman, P. S. Dale, & L. Fenson, Eds.). Brookes Publishing Co."
+  ),
+  "Spanish (Mexican)" = paste(
+    "Jackson-Maldonado, D., Thal, D. J., Marchman, V. A., Newton, T., Fenson,",
+    "L., & Conboy, B. (2003). MacArthur Inventarios del Desarrollo de",
+    "Habilidades Comunicativas: User's Guide and Technical Manual. Brookes",
+    "Publishing Co."
+  )
+)
+
 #' Add vocabulary norm percentiles to CDI scores
 #'
 #' Looks up where each raw score falls in the vocabulary norms for its
@@ -64,6 +83,9 @@ fill_percentiles <- function(table) {
 #'   for sexes other than female and male
 #'
 #' All three are `NA` for forms without norms.
+#'
+#' @references
+#' `r paste0("* ", names(norm_references), ": ", norm_references, collapse = "\n")`
 #' @export
 #'
 #' @examples
@@ -116,6 +138,11 @@ add_cdi_percentiles <- function(cdi) {
   if (moved > 0) {
     message(moved, " of ", nrow(cdi), " scores are at ages outside the norms ",
             "and were compared with the norms for the nearest age.")
+  }
+  cited <- unique(cdi$language[!is.na(cdi$norm_percentile)])
+  if (length(cited) > 0) {
+    message("Please cite the norms these percentiles come from:\n",
+            paste0("* ", cited, ": ", norm_references[cited], collapse = "\n"))
   }
   cdi
 }
