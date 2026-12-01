@@ -1,7 +1,7 @@
 # Helpers for CDI scores once unnest_aux() has turned them into rows: norm
 # percentiles, the share of the form's words, and matching scores to
-# administrations by age. The norms and item counts come from inst/extdata,
-# built by data-raw/build-cdi-reference.R.
+# administrations by age, and item-level answers to a trial's words. The norms
+# and item counts come from inst/extdata, built by data-raw/build-cdi-reference.R.
 
 require_columns <- function(df, columns) {
   missing <- setdiff(columns, names(df))
@@ -238,4 +238,87 @@ nearest_cdi <- function(df, cdi, max_age_diff, prefer_later = FALSE) {
                      by = c(".row", "language", "instrument_type", "measure")) %>%
     dplyr::arrange(.data$.row) %>%
     dplyr::select(-".row")
+}
+
+#' Add the child's nearest age CDI answers for the words of each trial
+#'
+#' For each row of `df`, adds whether the parent says the child understands
+#' and says the trial's target and distractor word, from the child's CDI form
+#' closest in age that has the word, at most `max_age_diff` months away. Of two
+#' equally close forms, the lab's own word list (`"custom"`) wins, then the
+#' earlier one.
+#'
+#' Labels match CDI items by name, ignoring case. The dataset's
+#' `cdi_item_map` gives the item for labels named differently, like "doggy"
+#' for "dog", "mommy" for "mommy*" or "fish" for "fish (animal)".
+#'
+#' @param df A table with `subject_id`, `age` and `trial_type_id`, e.g.
+#'   `aoi_timepoints` joined with `administrations` and `trials`
+#' @param pb A release from [peekbank()]
+#' @param max_age_diff The furthest a CDI form may be from the row's age, in
+#'   months
+#' @param detailed Add every column of the matched item (default is only the four
+#'   essential ones listed below)
+#'
+#' @return `df` with `target_cdi_item`, `target_understands`,
+#'   `target_produces` and `target_cdi_age` added, and the same for the
+#'   distractor, `NA` where no form close enough has the word.
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' pb <- peekbank("2026.3")
+#' aoi_data_joined <- pb$subset$aoi_timepoints(dataset_name == "garrison_bergelson_2020") |>
+#'   dplyr::left_join(pb$administrations) |>
+#'   dplyr::left_join(pb$trials)
+#' nearest_cdi_items(aoi_data_joined, pb, max_age_diff = 3)
+#' }
+nearest_cdi_items <- function(df, pb, max_age_diff, detailed = FALSE) {
+  require_columns(df, c("subject_id", "age", "trial_type_id"))
+  cdi_items <- unnest_aux(pb$subjects, "cdi_items")
+  if (!"item" %in% names(cdi_items)) {
+    stop("This release has no item-level CDI data.", call. = FALSE)
+  }
+  
+  cdi_items <- dplyr::rename(cdi_items, cdi_item = "item", cdi_age = "age")
+  answer_cols <- c("cdi_item", "understands", "produces", "cdi_age")
+  if (detailed) answer_cols <- union(answer_cols, setdiff(names(cdi_items), names(pb$subjects)))
+  cdi_items$lowercase_cdi_item <- stringr::str_to_lower(cdi_items$cdi_item)
+
+  # the CDI item each stimulus maps to: its dataset's cdi_item_map entry, else its label
+  map <- unnest_aux(pb$datasets, "cdi_item_map")
+  if (!"label" %in% names(map)) { # no dataset has a map
+    map <- dplyr::tibble(dataset_id = integer(), label = character(), item = character())
+  }
+
+  stimulus_cdi_items <- pb$stimuli %>%
+    dplyr::left_join(map[c("dataset_id", "label", "item")],
+                     by = c("dataset_id", original_stimulus_label = "label")) %>%
+    dplyr::mutate(lowercase_cdi_item = stringr::str_to_lower(
+      dplyr::coalesce(.data$item, .data$original_stimulus_label))) %>%
+    dplyr::select("stimulus_id", "lowercase_cdi_item")
+
+  # answers depend only on subject, age and trial type, so each is looked up once
+  lookups <- dplyr::distinct(df, .data$subject_id, .data$age, .data$trial_type_id)
+
+  for (role in c("target", "distractor")) {
+
+    answers <- lookups %>%
+      # the target's (or distractor's) stimulus and the CDI item it maps to
+      dplyr::left_join(dplyr::select(pb$trial_types, "trial_type_id", stimulus_id = paste0(role, "_id")),
+                       by = "trial_type_id") %>%
+      dplyr::left_join(stimulus_cdi_items, by = "stimulus_id") %>%
+      dplyr::inner_join(cdi_items, by = c("subject_id", "lowercase_cdi_item"),
+                        relationship = "many-to-many") %>%
+      dplyr::filter(abs(.data$cdi_age - .data$age) <= max_age_diff) %>%
+      # closest form first, then the lab's own list, then the earlier form
+      dplyr::arrange(abs(.data$cdi_age - .data$age), .data$instrument_type != "custom",
+                     .data$cdi_age) %>%
+      dplyr::slice_head(n = 1, by = c("subject_id", "age", "trial_type_id")) %>%
+      dplyr::select("subject_id", "age", "trial_type_id", dplyr::all_of(answer_cols)) %>%
+      dplyr::rename_with(\(name) paste0(role, "_", name), dplyr::all_of(answer_cols))
+
+    df <- dplyr::left_join(df, answers, by = c("subject_id", "age", "trial_type_id"))
+  }
+  df
 }
