@@ -9,7 +9,8 @@ items_release <- function() {
       dataset_id = 0:1,
       dataset_name = c("a", "b"),
       dataset_aux_data = c(
-        '{"cdi_item_map": {"label": ["Doggy", "fish"], "item": ["dog", "fish (animal)"]}}',
+        '{"cdi_item_map": {"label": ["Doggy", "fish"], "language": ["eng", "eng"],
+                           "item": ["dog", "fish (animal)"]}}',
         NA
       )
     ),
@@ -39,7 +40,7 @@ items_release <- function() {
                      original_stimulus_label = c("Ball", "Doggy", "fish", "kitty", "blicket", "fish"),
                      dataset_id = c(0L, 0L, 0L, 0L, 0L, 1L)),
     trial_types = tibble(trial_type_id = 0:3, target_id = c(0L, 1L, 2L, 5L),
-                         distractor_id = c(1L, 3L, 4L, 4L))
+                         distractor_id = c(1L, 3L, 4L, 4L), full_phrase_language = "eng")
   )
 }
 
@@ -74,6 +75,45 @@ test_that("nearest_cdi_items matches an item with a qualifier only through the m
   df <- tibble(subject_id = 1:2, age = 15, trial_type_id = c(2L, 3L))
   out <- nearest_cdi_items(df, items_release(), max_age_diff = 3)
   expect_equal(out$target_cdi_item, c("fish (animal)", NA))
+})
+
+test_that("nearest_cdi_items only counts forms in the trial's language", {
+  release <- items_release()
+  # "table" is on a bilingual child's English form at 15 and French form at 16
+  release$subjects$subject_aux_data[1] <- '{"cdi_items": [
+    {"instrument_type": "wg", "language": "English (American)", "age": 15,
+     "items": {"item": ["table"], "understands": [true], "produces": [false]}},
+    {"instrument_type": "wg", "language": "French (Quebecois)", "age": 16,
+     "items": {"item": ["table"], "understands": [false], "produces": [false]}}
+  ]}'
+  release$stimuli <- tibble(stimulus_id = 0L, original_stimulus_label = "table", dataset_id = 0L)
+  release$trial_types <- tibble(trial_type_id = 0:3, target_id = 0L, distractor_id = 0L,
+                                full_phrase_language = c("eng", "fre", "multiple", "ger"))
+  df <- tibble(subject_id = 1L, age = 16, trial_type_id = 0:3)
+  out <- nearest_cdi_items(df, release, max_age_diff = 3)
+  # the English trial skips the closer French form, and the mixed and German
+  # trials have no form
+  expect_equal(out$target_cdi_age, c(15, 16, NA, NA))
+  expect_equal(out$target_understands, c(TRUE, FALSE, NA, NA))
+})
+
+test_that("nearest_cdi_items applies a cdi_item_map entry only to trials in its language", {
+  release <- items_release()
+  # garage is "garage" on the English form and "garage (essence)" on the French one
+  release$subjects$subject_aux_data[1] <- '{"cdi_items": [
+    {"instrument_type": "wg", "language": "English (American)", "age": 15,
+     "items": {"item": ["garage"], "understands": [true], "produces": [false]}},
+    {"instrument_type": "wg", "language": "French (Quebecois)", "age": 15,
+     "items": {"item": ["garage (essence)"], "understands": [false], "produces": [false]}}
+  ]}'
+  release$datasets$dataset_aux_data[1] <-
+    '{"cdi_item_map": {"label": ["garage"], "language": ["fre"], "item": ["garage (essence)"]}}'
+  release$stimuli <- tibble(stimulus_id = 0L, original_stimulus_label = "garage", dataset_id = 0L)
+  release$trial_types <- tibble(trial_type_id = 0:1, target_id = 0L, distractor_id = 0L,
+                                full_phrase_language = c("eng", "fre"))
+  df <- tibble(subject_id = 1L, age = 15, trial_type_id = 0:1)
+  out <- nearest_cdi_items(df, release, max_age_diff = 3)
+  expect_equal(out$target_cdi_item, c("garage", "garage (essence)"))
 })
 
 test_that("nearest_cdi_items works when no dataset has a cdi_item_map", {

@@ -32,8 +32,9 @@ earlier one.
 }
 \details{
 Labels match CDI items by name, ignoring case. The dataset's
-\code{cdi_item_map} gives the item for labels named differently, like "doggy"
-for "dog", "mommy" for "mommy*" or "fish" for "fish (animal)".
+\code{cdi_item_map} gives the item for labels named differently in trials of a
+language, like "doggy" for "dog", "mommy" for "mommy*" or "fish" for
+"fish (animal)" in English trials.
 }
 \examples{
 \dontrun{

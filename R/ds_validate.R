@@ -518,6 +518,40 @@ check_cdi_items <- function(df_table) {
   }))
 }
 
+# A dataset's cdi_item_map is three string arrays, label, language and item.
+# It has to give each label once per language (the ISO 639-2/B code of the
+# trials it applies to, as in full_phrase_language), and map it to an item on a
+# form of the dataset's cdi_items in that language
+check_cdi_item_map <- function(tb) {
+  map <- tryCatch(unnest_aux(tb$datasets, "cdi_item_map"), error = identity)
+  if (inherits(map, "error")) {
+    return(.msg("Global issue: - cdi_item_map cannot be read into one row per label: {conditionMessage(map)}"))
+  }
+  if (nrow(map) == 0) return(NULL)
+  fields <- c("label", "language", "item")
+  if (!all(fields %in% names(map))) {
+    return(.msg("Global issue: - cdi_item_map needs the arrays label, language and item"))
+  }
+
+  items <- unnest_aux(tb$subjects, "cdi_items")
+  labels <- paste0(map$language, ": ", map$label)
+  problems <- list(
+    "has fields other than label, language and item" = setdiff(names(map), c(names(tb$datasets), fields)),
+    "has arrays that are not strings" = names(Filter(Negate(is.character), map[fields])),
+    "has empty entries at positions" = which(rowSums(is.na(map[fields]) | map[fields] == "") > 0),
+    "gives languages no trial type of the dataset has" =
+      setdiff(map$language, tb$trial_types$full_phrase_language),
+    "gives these labels more than once" = unique(labels[duplicated(labels)]),
+    "maps to items no cdi_items record in that language has" =
+      setdiff(paste0(map$language, ": ", map$item),
+              paste0(WORDBANK_LANGUAGE_CODES[items$language], ": ", items$item))
+  )
+  problems <- Filter(length, problems)
+  unlist(lapply(names(problems), function(problem) {
+    .msg("Global issue: - cdi_item_map {problem}: {paste(problems[[problem]], collapse = ', ')}")
+  }))
+}
+
 # trial types may not be duplicates that only differ by id
 check_trial_types <- function(df_table) {
   if (!"trial_type_id" %in% colnames(df_table)) return(list())
@@ -818,7 +852,8 @@ ds.validate_for_db_import <- function(dir_csv, cdi_expected, file_ext = ".csv", 
   }
 
   msg_error_all <- c(msg_error_all,
-                     check_aoi_consistency(dict_tables))
+                     check_aoi_consistency(dict_tables),
+                     check_cdi_item_map(dict_tables))
 
   msg_warning_all <- msg_warning_all[!names(msg_warning_all) %in% suppress_warnings]
   return(list(errors = msg_error_all, warnings = collapse_warnings(msg_warning_all)))

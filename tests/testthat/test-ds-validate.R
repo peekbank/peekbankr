@@ -214,3 +214,35 @@ test_that("check_subject_aux names what is wrong with item-level CDI records", {
   expect_match(error_text(extra), "fields that are not part of the specification", fixed = TRUE)
 })
 
+test_that("check_cdi_item_map wants three string arrays, each label once per language, mapped to an item on a form in that language", {
+  # the subject's English form has dog and cat; the dataset has English and French trials
+  check <- function(map) {
+    tables <- list(datasets = tibble(dataset_id = 0L, dataset_aux_data = map),
+                   subjects = subjects(with_items(item_form())),
+                   trial_types = tibble(full_phrase_language = c("eng", "fre")))
+    paste(peekbankr:::check_cdi_item_map(tables), collapse = "")
+  }
+  map <- function(label, language, item, extra = "") {
+    sprintf('{"cdi_item_map": {"label": %s, "language": %s, "item": %s%s}}', label, language, item, extra)
+  }
+  expect_equal(check(map('["doggy", "kitty"]', '["eng", "eng"]', '["dog", "cat"]')), "")
+  expect_equal(check(NA), "")
+  expect_match(check(map('["doggy", "kitty"]', '["eng", "eng"]', '["dog"]')),
+               "cannot be read into one row per label")
+  expect_match(check('{"cdi_item_map": {"label": ["doggy"], "item": ["dog"]}}'),
+               "needs the arrays label, language and item")
+  expect_match(check(map('["doggy"]', '["eng"]', '["dog"]', ', "note": ["x"]')),
+               "has fields other than label, language and item: note")
+  expect_match(check(map("[1]", '["eng"]', '["dog"]')), "has arrays that are not strings: label")
+  expect_match(check(map('["doggy", ""]', '["eng", "eng"]', '["dog", "cat"]')),
+               "has empty entries at positions: 2")
+  expect_match(check(map('["doggy"]', '["English (American)"]', '["dog"]')),
+               "gives languages no trial type of the dataset has: English (American)", fixed = TRUE)
+  expect_match(check(map('["doggy", "doggy"]', '["eng", "eng"]', '["dog", "dog"]')),
+               "gives these labels more than once: eng: doggy")
+  expect_match(check(map('["fish"]', '["eng"]', '["fish (animal)"]')),
+               "no cdi_items record in that language has: eng: fish (animal)", fixed = TRUE)
+  expect_match(check(map('["chien"]', '["fre"]', '["dog"]')),
+               "no cdi_items record in that language has: fre: dog", fixed = TRUE)
+})
+
