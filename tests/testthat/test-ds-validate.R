@@ -109,6 +109,21 @@ test_that("check_subject_aux warns about a subject's duplicate CDI scores", {
   expect_equal(out$warnings, list(cdi_collision = "- Duplicate CDI entries found for subject(s): s1"))
 })
 
+test_that("check_subject_aux warns about a word given twice for one form and age", {
+  for (twice in list(with_items(item_form(), item_form()),
+                     with_items(item_form(items = list(item = c("dog", "dog")))))) {
+    out <- peekbankr:::check_subject_aux(subjects(twice), FALSE)
+    expect_null(out$errors)
+    expect_match(paste(out$warnings$cdi_collision, collapse = ""), "list the same item twice .*: s1")
+  }
+  # with duplicate scores too, the one warning names both
+  both <- sub("}$", paste0(", ", sub("^\\{", "", with_items(item_form(), item_form()))),
+              with_cdi(cdi_json(), cdi_json()))
+  warning <- paste(peekbankr:::check_subject_aux(subjects(both), TRUE)$warnings$cdi_collision, collapse = "")
+  expect_match(warning, "list the same item twice")
+  expect_match(warning, "Duplicate CDI entries found for subject(s): s1", fixed = TRUE)
+})
+
 test_that("check_trial_types and check_stimuli want rows that differ beyond their id", {
   expect_match(error_text(peekbankr:::check_trial_types(tibble(trial_type_id = 0:1, condition = "a"))),
                "trial types are not unique")
@@ -192,7 +207,6 @@ test_that("check_subject_aux names what is wrong with item-level CDI records", {
     "custom list with a wordbank_version" = item_form(instrument_type = "custom", items = list(wordbank_item_id = NULL)),
     "cannot be read into one row per word" = item_form(items = list(produces = c(FALSE, FALSE, TRUE))),
     "empty item" = item_form(items = list(item = c("dog", ""))),
-    "list the same item twice" = item_form(items = list(item = c("dog", "dog"))),
     "understands or produces other than" = item_form(items = list(understands = c("yes", "no"))),
     "standard form without wordbank_item_id" = item_form(items = list(wordbank_item_id = NULL)),
     "standard form with raw_value" = item_form(items = list(raw_value = c("x", "y")))
@@ -204,8 +218,6 @@ test_that("check_subject_aux names what is wrong with item-level CDI records", {
   # a one-element array next to longer ones is not repeated onto every word
   short <- peekbankr:::check_subject_aux(subjects(with_items(item_form(items = list(produces = I(FALSE))))), FALSE)
   expect_match(error_text(short), "Arrays of different lengths: item, wordbank_item_id, understands, produces")
-  twice <- peekbankr:::check_subject_aux(subjects(with_items(item_form(), item_form())), FALSE)
-  expect_match(error_text(twice), "list the same item twice")
   # a missing field is reported as missing, not also as a wrong value
   no_source <- peekbankr:::check_subject_aux(subjects(with_items(item_form(source = NULL))), FALSE)
   expect_equal(error_text(no_source),

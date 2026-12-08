@@ -391,7 +391,9 @@ check_subject_aux <- function(df_table, cdi_expected) {
   }
 
   if ("cdi_items" %in% colnames(sad)) {
-    msg_error <- c(msg_error, check_cdi_items(df_table))
+    items <- check_cdi_items(df_table)
+    msg_error <- c(msg_error, items$errors)
+    msg_warning <- c(msg_warning, items$warnings)
   }
 
   if ("cdi_responses" %in% colnames(sad)) {
@@ -453,7 +455,8 @@ check_subject_aux <- function(df_table, cdi_expected) {
       dplyr::filter(dplyr::n() > 1)
     if (nrow(cdi_dupes) > 0) {
       dupe_ids <- unique(cdi_dupes$.subject)
-      msg_warning[["cdi_collision"]] <- .msg("- Duplicate CDI entries found for subject(s): {paste(dupe_ids, collapse=', ')}")
+      msg_warning[["cdi_collision"]] <- c(msg_warning[["cdi_collision"]],
+        .msg("- Duplicate CDI entries found for subject(s): {paste(dupe_ids, collapse=', ')}"))
     }
   }
   list(errors = msg_error, warnings = msg_warning)
@@ -463,14 +466,15 @@ CDI_STANDARD_FORMS <- c("wg", "ws", "wgshort", "wsshort")
 
 # What cdi_items must look like, checked on the rows unnest_aux() reads from
 # them, one per word. Each problem is reported once, with the subjects whose
-# rows have it.
+# rows have it. A word given twice for one form and age is only a warning, like
+# a duplicate CDI score: parents can fill in the same form twice within a month.
 check_cdi_items <- function(df_table) {
   subjects <- dplyr::select(df_table, dplyr::any_of(c("lab_subject_id", "subject_aux_data")))
   words <- tryCatch(unnest_aux(subjects, "cdi_items"), error = identity)
   if (inherits(words, "error")) {
-    return(.msg("- Some subject(s) have cdi_items that cannot be read into one row per word: {conditionMessage(words)}"))
+    return(list(errors = .msg("- Some subject(s) have cdi_items that cannot be read into one row per word: {conditionMessage(words)}")))
   }
-  if (nrow(words) == 0) return(c())
+  if (nrow(words) == 0) return(list())
 
   column <- function(name) if (name %in% names(words)) words[[name]] else rep(NA, nrow(words))
   # a missing value is reported as missing instead of wrong
@@ -503,25 +507,28 @@ check_cdi_items <- function(df_table) {
       standard & (is.na(version) | version %in% "current"),
     "on a custom list with a wordbank_version" = custom & !is.na(version),
     "with an empty item" = is.na(column("item")) | !nzchar(column("item")),
-    "that list the same item twice for one instrument_type, short_form_version, language and age" =
-      duplicated(paste(form, column("item"))),
     "with understands or produces other than true, false or null" =
       rep(!is.logical(column("understands")) | !is.logical(column("produces")), nrow(words)),
     "on a standard form without wordbank_item_id" = standard & is.na(column("wordbank_item_id")),
     "on a custom list with wordbank_item_id" = custom & !is.na(column("wordbank_item_id")),
     "on a standard form with raw_value" = standard & !is.na(column("raw_value"))
   )
+  ids <- function(rows) paste(unique(column("lab_subject_id")[rows]), collapse = ", ")
   found <- Filter(any, problems)
-  unlist(lapply(names(found), function(problem) {
-    ids <- paste(unique(column("lab_subject_id")[found[[problem]]]), collapse = ", ")
-    .msg("- Some subject(s) have cdi_items records {problem}: {ids}.")
+  errors <- unlist(lapply(names(found), function(problem) {
+    .msg("- Some subject(s) have cdi_items records {problem}: {ids(found[[problem]])}.")
   }))
+  twice <- duplicated(paste(form, column("item")))
+  warnings <- if (any(twice)) list(cdi_collision = .msg(
+    "- Some subject(s) have cdi_items records that list the same item twice for one instrument_type,
+     short_form_version, language and age: {ids(twice)}."))
+  list(errors = errors, warnings = warnings)
 }
 
 # A dataset's cdi_item_map is three string arrays, label, language and item.
 # It has to give each label once per language (the ISO 639-2/B code of the
-# trials it applies to, as in full_phrase_language), and map it to an item on a
-# form of the dataset's cdi_items in that language
+# language the label and its item are in), and map it to an item on a form of
+# the dataset's cdi_items in that language
 check_cdi_item_map <- function(tb) {
   map <- tryCatch(unnest_aux(tb$datasets, "cdi_item_map"), error = identity)
   if (inherits(map, "error")) {
@@ -702,8 +709,8 @@ ds.validate_trial_uniqueness_constraint <- function(df_aoi_timepoints) {
 #'   all the columns in the json file are required; when set to FALSE, fields
 #'   that are allowed null values are not required
 #' @param suppress_warnings character vector of warning IDs to silence.
-#'   Currently supported: \code{"cdi_collision"} (duplicate CDI entries for the same
-#'   subject/instrument/measure/age/language) and \code{"stimulus_image_filetype"}
+#'   Currently supported: \code{"cdi_collision"} (a subject with two CDI scores, or
+#'   item-level answers for the same word twice, for one form and age) and \code{"stimulus_image_filetype"}
 #'   (stimulus images in a format other than jpg/jpeg/png).
 #'
 #' @return A list with two elements:
