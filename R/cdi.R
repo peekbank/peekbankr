@@ -60,8 +60,11 @@ norm_references <- c(
 #' the score at the 5th, 10th, ..., 95th and 99th percentile. Their percentiles
 #' in between are filled in at even steps, and below the 5th the step from the
 #' 5th to the 10th continues down to the 1st, as Web-CDI does. WG short uses
-#' Level I. Peekbank does not record which of the two parallel Level II forms a
-#' lab used, so WS short always uses Level IIA.
+#' Level I. WS short has two parallel forms with their own norms, Level IIA for
+#' form A and Level IIB for form B. A WS short score uses the norms of the form
+#' its `short_form_version` names. Without one, the lab did not say which form
+#' it used, and the score uses form A's. `cdi_responses` have the field from
+#' release 2026.3 onward.
 #'
 #' A score gets the highest percentile it reaches, so a score that several
 #' percentiles share gets the highest of them, and a score below the 1st gets
@@ -72,9 +75,9 @@ norm_references <- c(
 #'
 #' @param cdi CDI scores, one per row, e.g. from
 #'   `unnest_aux(pb$subjects, "cdi_responses")`. Needs `language`,
-#'   `instrument_type`, `measure`, `age` and `rawscore`; `sex` is used if
-#'   present. The score's age is read from `cdi_age` instead where there is
-#'   one, as [nearest_cdi()] creates that name.
+#'   `instrument_type`, `measure`, `age` and `rawscore`; `sex` and
+#'   `short_form_version` are used if present. The score's age is read from `cdi_age` instead where there is
+#'   one, as a chain of functions that includes [nearest_cdi()] creates that name to tell it apart from the administration age.
 #'
 #' @return `cdi` with three columns added:
 #' * `norm_age`: the age in months whose norms were used
@@ -101,12 +104,16 @@ add_cdi_percentiles <- function(cdi) {
                          "rawscore"))
   norms <- utils::read.csv(system.file("extdata", "cdi_norms.csv",
                                        package = "peekbankr"))
-  norm_forms <- paste(norms$language, norms$instrument_type, norms$measure)
+  norm_forms <- paste(norms$language, norms$instrument_type,
+                      norms$short_form_version, norms$measure)
   tables <- split(norms[c("percentile", "score")],
                   paste(norm_forms, norms$sex, norms$age))
   tables <- lapply(tables, fill_percentiles)
 
-  form <- paste(cdi$language, cdi$instrument_type, cdi$measure)
+  # WS short scores that don't name their form count as form A for a lack of better alternative
+  version <- dplyr::if_else(cdi$instrument_type == "wsshort",
+                            dplyr::coalesce(cdi[["short_form_version"]], "A"), NA)
+  form <- paste(cdi$language, cdi$instrument_type, version, cdi$measure)
   age <- floor(cdi[[age_col]] + 0.5)
   min_norm_age <- tapply(norms$age, norm_forms, min)[form]
   max_norm_age <- tapply(norms$age, norm_forms, max)[form]
@@ -189,6 +196,8 @@ add_cdi_proportions <- function(cdi) {
 #'
 #' For each row of `df`, picks the child's CDI score closest in age in each
 #' language, form and measure, among those at most `max_age_diff` months away.
+#' WS short's two forms, A and B, count as different forms where the scores
+#' have a `short_form_version`.
 #'
 #' @param df A table with `subject_id` and `age`, e.g. `pb$administrations`
 #' @param cdi CDI scores, one per row, e.g. from
@@ -235,7 +244,8 @@ nearest_cdi <- function(df, cdi, max_age_diff, prefer_later = FALSE) {
     # of two equally close scores, slice_min keeps the first
     dplyr::arrange(if (prefer_later) dplyr::desc(.data$cdi_age) else .data$cdi_age) %>%
     dplyr::slice_min(abs(.data$cdi_age - .data$age), with_ties = FALSE,
-                     by = c(".row", "language", "instrument_type", "measure")) %>%
+                     by = dplyr::any_of(c(".row", "language", "instrument_type",
+                                          "short_form_version", "measure"))) %>%
     dplyr::arrange(.data$.row) %>%
     dplyr::select(-".row")
 }

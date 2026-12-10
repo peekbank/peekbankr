@@ -109,6 +109,19 @@ test_that("check_subject_aux warns about a subject's duplicate CDI scores", {
   expect_equal(out$warnings, list(cdi_collision = "- Duplicate CDI entries found for subject(s): s1"))
 })
 
+test_that("check_subject_aux wants a short_form_version of A or B, on WS short scores only", {
+  short <- function(version, instrument = "wsshort") {
+    sub('"ws"', sprintf('"%s", "short_form_version": "%s"', instrument, version), cdi_json())
+  }
+  # forms A and B at the same age are two scores, not a duplicate
+  out <- peekbankr:::check_subject_aux(subjects(with_cdi(short("A"), short("B")), with_cdi(cdi_json())), TRUE)
+  expect_equal(out, list(errors = NULL, warnings = list()))
+  expect_match(error_text(peekbankr:::check_subject_aux(subjects(with_cdi(short("C"))), TRUE)),
+               "short_form_version other than A or B")
+  expect_match(error_text(peekbankr:::check_subject_aux(subjects(with_cdi(short("A", "ws"))), TRUE)),
+               "short_form_version on a form other than wsshort")
+})
+
 test_that("check_subject_aux warns about a word given twice for one form and age", {
   for (twice in list(with_items(item_form(), item_form()),
                      with_items(item_form(items = list(item = c("dog", "dog")))))) {
@@ -192,7 +205,8 @@ test_that("check_subject_aux accepts item-level CDI records that follow the spec
   custom <- item_form(instrument_type = "custom", wordbank_version = NULL,
                       items = list(wordbank_item_id = NULL, raw_value = c("Says", "DK")))
   short <- item_form(instrument_type = "wsshort", short_form_version = "B", age = 24)
-  out <- peekbankr:::check_subject_aux(subjects(with_items(item_form(), custom), with_items(short)), FALSE)
+  unnamed_short <- item_form(instrument_type = "wsshort", age = 26)
+  out <- peekbankr:::check_subject_aux(subjects(with_items(item_form(), custom), with_items(short, unnamed_short)), FALSE)
   expect_equal(out, list(errors = NULL, warnings = list()))
 })
 
@@ -201,7 +215,7 @@ test_that("check_subject_aux names what is wrong with item-level CDI records", {
     "instrument_type other than" = item_form(instrument_type = "wsx"),
     "language that does not follow" = item_form(language = "English"),
     "source other than raw_data" = item_form(source = "lab"),
-    "wsshort form without short_form_version" = item_form(instrument_type = "wsshort"),
+    "short_form_version other than A or B" = item_form(instrument_type = "wsshort", short_form_version = "C"),
     "short_form_version on a form other than wsshort" = item_form(short_form_version = "A"),
     "standard form without a wordbank_version" = item_form(wordbank_version = "current"),
     "custom list with a wordbank_version" = item_form(instrument_type = "custom", items = list(wordbank_item_id = NULL)),

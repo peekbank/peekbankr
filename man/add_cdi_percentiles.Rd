@@ -9,8 +9,8 @@ add_cdi_percentiles(cdi)
 \arguments{
 \item{cdi}{CDI scores, one per row, e.g. from
 \code{unnest_aux(pb$subjects, "cdi_responses")}. Needs \code{language},
-\code{instrument_type}, \code{measure}, \code{age} and \code{rawscore}; \code{sex} is used if
-present. The score's age is read from \code{cdi_age} instead where there is
+\code{instrument_type}, \code{measure}, \code{age} and \code{rawscore}; \code{sex} and
+\code{short_form_version} are used if present. The score's age is read from \code{cdi_age} instead where there is
 one, as \code{\link[=nearest_cdi]{nearest_cdi()}} creates that name.}
 }
 \value{
@@ -48,8 +48,11 @@ are extrapolated. The short forms use the MB-CDI short-form norms, which give
 the score at the 5th, 10th, ..., 95th and 99th percentile. Their percentiles
 in between are filled in at even steps, and below the 5th the step from the
 5th to the 10th continues down to the 1st, as Web-CDI does. WG short uses
-Level I. Peekbank does not record which of the two parallel Level II forms a
-lab used, so WS short always uses Level IIA.
+Level I. WS short has two parallel forms with their own norms, Level IIA for
+form A and Level IIB for form B. A WS short score uses the norms of the form
+its \code{short_form_version} names. Without one, the lab did not say which form
+it used, and the score uses form A's. \code{cdi_responses} have the field from
+release 2026.3 onward.
 
 A score gets the highest percentile it reaches, so a score that several
 percentiles share gets the highest of them, and a score below the 1st gets

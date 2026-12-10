@@ -322,7 +322,7 @@ check_subject_aux <- function(df_table, cdi_expected) {
   # Other top-level keys are free-form.
   aux_fields <- list(
     cdi_responses = list(required = c("instrument_type", "measure", "age", "rawscore", "language"),
-                         optional = "percentile"),
+                         optional = c("percentile", "short_form_version")),
     lang_measures = list(required = c("instrument_type", "language", "rawscore"),
                          optional = "age"),
     lang_exposures = list(required = c("language", "exposure"),
@@ -448,10 +448,23 @@ check_subject_aux <- function(df_table, cdi_expected) {
       msg_error <- c(msg_error, msg_new)
     }
 
+    # only WS short has two forms, A and B. We only know these for some datasets
+    if ("short_form_version" %in% colnames(cdi)) {
+      version <- cdi$short_form_version
+      if (any(!version %in% c(NA, "A", "B"))) {
+        msg_error <- c(msg_error, .msg("- Some subject(s) have CDI responses with a
+                          short_form_version other than A or B."))
+      }
+      if (any(!is.na(version) & cdi$instrument_type != "wsshort")) {
+        msg_error <- c(msg_error, .msg("- Some subject(s) have CDI responses with a
+                          short_form_version on a form other than wsshort."))
+      }
+    }
+
     # check for duplicate CDI scores per subject
     cdi_dupes <- cdi %>%
-      dplyr::group_by(.data$.subject, .data$instrument_type,
-                      .data$measure, .data$age, .data$language) %>%
+      dplyr::group_by(dplyr::across(dplyr::any_of(c(".subject", "instrument_type", "short_form_version",
+                                                     "measure", "age", "language")))) %>%
       dplyr::filter(dplyr::n() > 1)
     if (nrow(cdi_dupes) > 0) {
       dupe_ids <- unique(cdi_dupes$.subject)
@@ -499,8 +512,8 @@ check_cdi_items <- function(df_table) {
       not_in(column("language"), WORDBANK_ALLOWED_LANGUAGES),
     "with a non-numeric age" = !is.na(column("age")) & !is.numeric(column("age")),
     "with a source other than raw_data or wordbank" = not_in(column("source"), c("raw_data", "wordbank")),
-    "on a wsshort form without short_form_version A or B" =
-      instrument %in% "wsshort" & !short_form_version %in% c("A", "B"),
+    # only WS short has two forms; a record without one is on an unnamed form, like a CDI score
+    "with a short_form_version other than A or B" = not_in(short_form_version, c("A", "B")),
     "with a short_form_version on a form other than wsshort" =
       !instrument %in% "wsshort" & !is.na(short_form_version),
     "on a standard form without a wordbank_version, or with \"current\"" =

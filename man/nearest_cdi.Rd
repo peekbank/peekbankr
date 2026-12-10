@@ -29,6 +29,8 @@ score close enough are left out.
 \description{
 For each row of \code{df}, picks the child's CDI score closest in age in each
 language, form and measure, among those at most \code{max_age_diff} months away.
+WS short's two forms, A and B, count as different forms where the scores
+have a \code{short_form_version}.
 }
 \examples{
 \dontrun{

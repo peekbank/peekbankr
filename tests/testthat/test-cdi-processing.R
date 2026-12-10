@@ -150,6 +150,15 @@ test_that("add_cdi_percentiles covers the English short forms", {
   expect_equal(out$norm_percentile, 51)
 })
 
+test_that("add_cdi_percentiles scores WS short form B against Level IIB, and unnamed forms as A", {
+  # at 24 months Level IIB's 50th percentile is 60 words and its 55th 64, so
+  # 63 words reach the 53rd (62.4); on Level IIA they reach the 51st
+  out <- add_cdi_percentiles(english(instrument_type = "wsshort", measure = "prod",
+                                     age = 24, rawscore = 63,
+                                     short_form_version = c("B", "A", NA)))
+  expect_equal(out$norm_percentile, c(53, 51, 51))
+})
+
 test_that("add_cdi_percentiles covers Spanish (Mexican) WG and WS", {
   # WS production at 24 months: 50th percentile 236 words, 51st 241. WG
   # comprehension at 12 months: 49th 85 words, 50th 87; for boys the 50th is
@@ -273,6 +282,15 @@ test_that("nearest_cdi takes a score in each language", {
                 age = c(23, 25))
   out <- nearest_cdi(administrations, cdi, max_age_diff = 3)
   expect_setequal(out$language, c("English (American)", "Spanish (Mexican)"))
+})
+
+test_that("nearest_cdi takes a score on each WS short form", {
+  administrations <- tibble(administration_id = 1, subject_id = 1, age = 24)
+  cdi <- english(subject_id = 1, instrument_type = "wsshort", measure = "prod",
+                 short_form_version = c("A", "B", "B"), age = c(23, 25, 26))
+  out <- nearest_cdi(administrations, cdi, max_age_diff = 3)
+  expect_equal(out$short_form_version, c("A", "B"))
+  expect_equal(out$cdi_age, c(23, 25))
 })
 
 test_that("nearest_cdi stops when df and cdi disagree on a column they share", {

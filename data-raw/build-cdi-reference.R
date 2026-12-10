@@ -1,6 +1,6 @@
 # Builds the CDI reference tables shipped in inst/extdata:
 #
-#   cdi_norms.csv    the raw score at each percentile, by language, instrument,
+#   cdi_norms.csv    the raw score at each percentile, by language, instrument (and WS short form),
 #                    measure, sex and age in months, from the norm tables in
 #                    data-raw (cdi-norms.R contains the information where each comes from)
 #   cdi_n_items.csv  the number of words on each CDI form, from Wordbank
