@@ -205,3 +205,11 @@ pb$db$aoi_timepoints %>%
 ```
 
 `pb$db` also holds `aoi_timepoints_rle`, the run-length encoded form the `aoi_timepoints` field expands locally: one row per run of a constant AOI, with `length` the number of 25 ms samples in the run.
+
+## Data license and citation
+
+Unless otherwise stated, Peekbank and its datasets are licensed under a
+[Creative Commons Attribution 4.0 International License (CC BY
+4.0)](https://creativecommons.org/licenses/by/4.0/). Please cite the
+publications linked to the datasets you use, as well as the database paper;
+see the [citation policy](https://peekbank.stanford.edu/misc/howtocite/).
