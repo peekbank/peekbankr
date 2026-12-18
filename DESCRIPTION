@@ -12,7 +12,7 @@ Authors@R: c(
 Description: Collection of tools for working with peekbank, an open repository for
     developmental eye-tracking data.
 Depends: R (>= 4.1.0)
-License: GPL-3
+License: MIT + file LICENSE
 URL: https://peekbank.github.io/peekbankr/, https://github.com/peekbank/peekbankr
 BugReports: https://github.com/peekbank/peekbankr/issues
 Encoding: UTF-8

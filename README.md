@@ -202,3 +202,20 @@ The network tests in CI need a read-only Redivis token with the
 Since version `1.0.0`, peekbankr follows semantic versioning: \<Break>.\<Add>.\<Fix>
 - After pushing a new version, tag it so people can install it by its tag
   (see Installation): `git tag vX.Y.Z`, then `git push origin vX.Y.Z`.
+
+### Data license and citation
+
+Unless otherwise stated, Peekbank and its datasets are licensed under a
+[Creative Commons Attribution 4.0 International License (CC BY
+4.0)](https://creativecommons.org/licenses/by/4.0/): you are free to use,
+share, and adapt the data as long as you give credit. Please cite the
+publications linked to the datasets you use, as well as the database paper
+([citation policy](https://peekbank.stanford.edu/misc/howtocite/)):
+
+Zettersten, M., Yurovsky, D., Xu, T. L., Uner, S., Tsui, A. S. T.,
+Schneider, R. M., Saleh, A. N., Meylan, S. C., Marchman, V., Mankewitz, J.,
+MacDonald, K., Long, B., Lewis, M., Kachergis, G., Handa, K., deMayo, B.,
+Carstensen, A., Braginsky, M., Boyce, V., Bhatt, N., Bergey, C. A., & Frank,
+M. C. (2023). Peekbank: An open, large-scale repository for developmental
+eye-tracking data of children's word recognition. *Behavior Research
+Methods, 55*, 2485–2500. <https://doi.org/10.3758/s13428-022-01906-4>
